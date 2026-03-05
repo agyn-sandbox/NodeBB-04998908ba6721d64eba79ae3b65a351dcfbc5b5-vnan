@@ -164,15 +164,31 @@ async function loadUserInfo(callerUid, uids) {
 	async function getIPs() {
 		return await Promise.all(uids.map(uid => db.getSortedSetRevRange(`uid:${uid}:ip`, 0, -1)));
 	}
-	const [isAdmin, userData, lastonline, ips] = await Promise.all([
+	const [isAdmin, userData, lastonline, ips, pendingValidation] = await Promise.all([
 		user.isAdministrator(uids),
 		user.getUsersWithFields(uids, userFields, callerUid),
 		db.sortedSetScores('users:online', uids),
 		getIPs(),
+		Promise.all(uids.map(uid => user.email.isValidationPending(uid))),
 	]);
 	userData.forEach((user, index) => {
 		if (user) {
+			const emailConfirmed = !!parseInt(user['email:confirmed'], 10);
+			const hasEmail = !!(user.email && String(user.email).length);
+			let emailValidationStatus = 'missing';
+			if (emailConfirmed) {
+				emailValidationStatus = 'validated';
+			} else if (pendingValidation[index]) {
+				emailValidationStatus = 'pending';
+			} else if (hasEmail) {
+				emailValidationStatus = 'expired';
+			}
+
 			user.administrator = isAdmin[index];
+			user.emailValidationStatusValidated = emailValidationStatus === 'validated';
+			user.emailValidationStatusPending = emailValidationStatus === 'pending';
+			user.emailValidationStatusExpired = emailValidationStatus === 'expired';
+			user.emailValidationStatusMissing = emailValidationStatus === 'missing';
 			user.flags = userData[index].flags || 0;
 			const timestamp = lastonline[index] || user.joindate;
 			user.lastonline = timestamp;

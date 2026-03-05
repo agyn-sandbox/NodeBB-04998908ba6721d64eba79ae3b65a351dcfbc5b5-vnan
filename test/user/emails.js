@@ -72,6 +72,16 @@ describe('email confirmation (library methods)', () => {
 
 			assert.strictEqual(pending, true);
 		});
+
+		it('should match pending email regardless of case', async () => {
+			const email = 'test@example.org';
+			await user.email.sendValidationEmail(uid, {
+				email,
+			});
+			const pending = await user.email.isValidationPending(uid, email.toUpperCase());
+
+			assert.strictEqual(pending, true);
+		});
 	});
 
 	describe('getValidationExpiry', () => {
@@ -134,6 +144,37 @@ describe('email confirmation (library methods)', () => {
 			const ok = await user.email.canSendValidation(uid, email);
 
 			assert(ok);
+		});
+	});
+
+	describe('email fallback resolution', () => {
+		it('should resend validation email when user hash email is missing', async () => {
+			const email = 'fallback@example.org';
+			await user.email.sendValidationEmail(uid, {
+				email,
+			});
+			await user.setUserField(uid, 'email', '');
+
+			const code = await user.email.sendValidationEmail(uid, {
+				force: true,
+			});
+
+			assert(code);
+			assert.strictEqual(await user.email.isValidationPending(uid, email), true);
+		});
+
+		it('should confirm pending email when user hash email is missing', async () => {
+			const email = 'confirm-me@example.org';
+			await user.email.sendValidationEmail(uid, {
+				email,
+			});
+			await user.setUserField(uid, 'email', '');
+
+			await user.email.confirmByUid(uid);
+
+			const userData = await user.getUserFields(uid, ['email', 'email:confirmed']);
+			assert.strictEqual(userData.email, email);
+			assert.strictEqual(parseInt(userData['email:confirmed'], 10), 1);
 		});
 	});
 });

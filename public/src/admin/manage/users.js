@@ -241,9 +241,7 @@ define('admin/manage/users', [
 						return alerts.error(err);
 					}
 					alerts.success('[[admin/manage/users:alerts.validate-email-success]]');
-					update('.notvalidated', false);
-					update('.validated', true);
-					unselectAll();
+					ajaxify.refresh();
 				});
 			});
 		});
@@ -258,6 +256,7 @@ define('admin/manage/users', [
 					return alerts.error(err);
 				}
 				alerts.success('[[notifications:email-confirm-sent]]');
+				ajaxify.refresh();
 			});
 		});
 

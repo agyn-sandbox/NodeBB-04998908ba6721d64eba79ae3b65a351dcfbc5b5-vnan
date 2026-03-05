@@ -15,9 +15,59 @@ const events = require('../events');
 
 const UserEmail = module.exports;
 
+async function getPendingValidation(uid) {
+	const code = await db.get(`confirm:byUid:${uid}`);
+	if (!code) {
+		return null;
+	}
+
+	const confirmObj = await db.getObject(`confirm:${code}`);
+	if (!confirmObj || !confirmObj.email) {
+		return null;
+	}
+
+	return {
+		code,
+		email: String(confirmObj.email).toLowerCase(),
+	};
+}
+
+async function getLatestHistoricEmail(uid) {
+	const [entry] = await db.getSortedSetRevRange(`user:${uid}:emails`, 0, 0);
+	if (!entry) {
+		return null;
+	}
+
+	const separatorIndex = entry.lastIndexOf(':');
+	if (separatorIndex === -1) {
+		return null;
+	}
+
+	return entry.slice(0, separatorIndex).toLowerCase();
+}
+
 UserEmail.exists = async function (email) {
 	const uid = await user.getUidByEmail(email.toLowerCase());
 	return !!uid;
+};
+
+UserEmail.resolveByUid = async function (uid) {
+	const currentEmail = await user.getUserField(uid, 'email');
+	if (currentEmail) {
+		return String(currentEmail).toLowerCase();
+	}
+
+	const pending = await getPendingValidation(uid);
+	if (pending) {
+		return pending.email;
+	}
+
+	const confirmedEmails = await db.getSortedSetRangeByScore('email:uid', 0, -1, uid, uid);
+	if (confirmedEmails.length) {
+		return String(confirmedEmails[0]).toLowerCase();
+	}
+
+	return await getLatestHistoricEmail(uid);
 };
 
 UserEmail.available = async function (email) {
@@ -45,14 +95,16 @@ UserEmail.remove = async function (uid, sessionId) {
 };
 
 UserEmail.isValidationPending = async (uid, email) => {
-	const code = await db.get(`confirm:byUid:${uid}`);
-
-	if (email) {
-		const confirmObj = await db.getObject(`confirm:${code}`);
-		return !!(confirmObj && email === confirmObj.email);
+	const pending = await getPendingValidation(uid);
+	if (!pending) {
+		return false;
 	}
 
-	return !!code;
+	if (email) {
+		return String(email).toLowerCase() === pending.email;
+	}
+
+	return true;
 };
 
 UserEmail.getValidationExpiry = async (uid) => {
@@ -110,11 +162,12 @@ UserEmail.sendValidationEmail = async function (uid, options) {
 
 	// If no email passed in (default), retrieve email from uid
 	if (!options.email || !options.email.length) {
-		options.email = await user.getUserField(uid, 'email');
+		options.email = await UserEmail.resolveByUid(uid);
 	}
 	if (!options.email) {
 		return;
 	}
+	options.email = String(options.email).toLowerCase();
 
 	if (!options.force && !await UserEmail.canSendValidation(uid, options.email)) {
 		throw new Error(`[[error:confirm-email-already-sent, ${emailConfirmInterval}]]`);
@@ -191,10 +244,17 @@ UserEmail.confirmByUid = async function (uid) {
 	if (!(parseInt(uid, 10) > 0)) {
 		throw new Error('[[error:invalid-uid]]');
 	}
-	const currentEmail = await user.getUserField(uid, 'email');
+	let currentEmail = await user.getUserField(uid, 'email');
+	if (!currentEmail) {
+		currentEmail = await UserEmail.resolveByUid(uid);
+		if (currentEmail) {
+			await user.setUserField(uid, 'email', currentEmail);
+		}
+	}
 	if (!currentEmail) {
 		throw new Error('[[error:invalid-email]]');
 	}
+	currentEmail = String(currentEmail).toLowerCase();
 
 	// If another uid has the same email throw error
 	const oldUid = await db.sortedSetScore('email:uid', currentEmail.toLowerCase());

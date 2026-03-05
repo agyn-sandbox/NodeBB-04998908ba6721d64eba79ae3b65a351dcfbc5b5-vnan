@@ -700,6 +700,14 @@ UserObjectACP:
       nullable: true
     ips:
       type: array
+    emailValidationStatusValidated:
+      type: boolean
+    emailValidationStatusPending:
+      type: boolean
+    emailValidationStatusExpired:
+      type: boolean
+    emailValidationStatusMissing:
+      type: boolean
 BanMuteArray:
   type: array
   items:

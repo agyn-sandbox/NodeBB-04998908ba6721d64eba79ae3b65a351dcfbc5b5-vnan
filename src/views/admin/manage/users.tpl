@@ -109,12 +109,13 @@
 								<a href="{config.relative_path}/user/{users.userslug}"> {users.username}</a>
 							</td>
 							<td>
-								{{{ if ../email }}}
-								<i class="validated fa fa-check text-success{{{ if !users.email:confirmed }}} hidden{{{ end }}}" title="validated"></i>
-								<i class="notvalidated fa fa-check text-muted{{{ if users.email:confirmed }}} hidden{{{ end }}}" title="not validated"></i>
-								{../email}
+								{{{ if users.email }}}
+								<span class="validated badge text-bg-success me-1{{{ if !users.emailValidationStatusValidated }}} hidden{{{ end }}}">[[admin/manage/users:pills.validated]]</span>
+								<span class="notvalidated email-status-pending badge text-bg-warning text-dark me-1{{{ if !users.emailValidationStatusPending }}} hidden{{{ end }}}" title="Pending confirmation">Pending</span>
+								<span class="notvalidated email-status-expired badge text-bg-secondary me-1{{{ if !users.emailValidationStatusExpired }}} hidden{{{ end }}}" title="Confirmation expired">Expired</span>
+								{users.email}
 								{{{ else }}}
-								<i class="notvalidated fa fa-check text-muted" title="not validated"></i>
+								<span class="notvalidated email-status-missing badge text-bg-secondary me-1{{{ if !users.emailValidationStatusMissing }}} hidden{{{ end }}}">Missing</span>
 								<em class="text-muted">[[admin/manage/users:users.no-email]]</em>
 								{{{ end }}}
 							</td>

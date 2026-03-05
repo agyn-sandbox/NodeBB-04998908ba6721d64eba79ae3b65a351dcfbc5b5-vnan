@@ -174,7 +174,7 @@ async function loadUserInfo(callerUid, uids) {
 	userData.forEach((user, index) => {
 		if (user) {
 			const emailConfirmed = !!parseInt(user['email:confirmed'], 10);
-			const hasEmail = !!(user.email && String(user.email).length);
+			const hasEmail = typeof user.email === 'string' && user.email.length > 0;
 			let emailValidationStatus = 'missing';
 			if (emailConfirmed) {
 				emailValidationStatus = 'validated';
@@ -185,10 +185,7 @@ async function loadUserInfo(callerUid, uids) {
 			}
 
 			user.administrator = isAdmin[index];
-			user.emailValidationStatusValidated = emailValidationStatus === 'validated';
-			user.emailValidationStatusPending = emailValidationStatus === 'pending';
-			user.emailValidationStatusExpired = emailValidationStatus === 'expired';
-			user.emailValidationStatusMissing = emailValidationStatus === 'missing';
+			user.emailValidationStatus = emailValidationStatus;
 			user.flags = userData[index].flags || 0;
 			const timestamp = lastonline[index] || user.joindate;
 			user.lastonline = timestamp;

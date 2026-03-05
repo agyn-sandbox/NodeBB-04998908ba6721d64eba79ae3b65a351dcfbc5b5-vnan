@@ -109,13 +109,21 @@
 								<a href="{config.relative_path}/user/{users.userslug}"> {users.username}</a>
 							</td>
 							<td>
+								{{{ if (users.emailValidationStatus == "validated") }}}
+								<span class="validated badge text-bg-success me-1">[[admin/manage/users:pills.validated]]</span>
+								{{{ end }}}
+								{{{ if (users.emailValidationStatus == "pending") }}}
+								<span class="notvalidated email-status-pending badge text-bg-warning text-dark me-1" title="Pending confirmation">Pending</span>
+								{{{ end }}}
+								{{{ if (users.emailValidationStatus == "expired") }}}
+								<span class="notvalidated email-status-expired badge text-bg-secondary me-1" title="Confirmation expired">Expired</span>
+								{{{ end }}}
+								{{{ if (users.emailValidationStatus == "missing") }}}
+								<span class="notvalidated email-status-missing badge text-bg-secondary me-1">Missing</span>
+								{{{ end }}}
 								{{{ if users.email }}}
-								<span class="validated badge text-bg-success me-1{{{ if !users.emailValidationStatusValidated }}} hidden{{{ end }}}">[[admin/manage/users:pills.validated]]</span>
-								<span class="notvalidated email-status-pending badge text-bg-warning text-dark me-1{{{ if !users.emailValidationStatusPending }}} hidden{{{ end }}}" title="Pending confirmation">Pending</span>
-								<span class="notvalidated email-status-expired badge text-bg-secondary me-1{{{ if !users.emailValidationStatusExpired }}} hidden{{{ end }}}" title="Confirmation expired">Expired</span>
 								{users.email}
 								{{{ else }}}
-								<span class="notvalidated email-status-missing badge text-bg-secondary me-1{{{ if !users.emailValidationStatusMissing }}} hidden{{{ end }}}">Missing</span>
 								<em class="text-muted">[[admin/manage/users:users.no-email]]</em>
 								{{{ end }}}
 							</td>

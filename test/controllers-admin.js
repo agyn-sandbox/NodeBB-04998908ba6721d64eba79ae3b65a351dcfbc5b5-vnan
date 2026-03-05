@@ -260,6 +260,7 @@ describe('Admin Controllers', () => {
 			assert.strictEqual(res.statusCode, 200);
 			assert(body);
 			assert(body.users.length > 0);
+			assert(['validated', 'pending', 'expired', 'missing'].includes(body.users[0].emailValidationStatus));
 			done();
 		});
 	});

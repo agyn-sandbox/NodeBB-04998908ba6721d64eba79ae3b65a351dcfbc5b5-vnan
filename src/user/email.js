@@ -15,6 +15,29 @@ const events = require('../events');
 
 const UserEmail = module.exports;
 
+function normalizeEmail(email) {
+	if (typeof email !== 'string') {
+		return null;
+	}
+
+	const normalizedEmail = email.trim().toLowerCase();
+	return normalizedEmail || null;
+}
+
+// Entries in user:<uid>:emails are stored as <email>:<timestamp>
+function parseEmailHistoryEntry(entry) {
+	if (typeof entry !== 'string') {
+		return null;
+	}
+
+	const separatorIndex = entry.lastIndexOf(':');
+	if (separatorIndex === -1) {
+		return null;
+	}
+
+	return normalizeEmail(entry.slice(0, separatorIndex));
+}
+
 async function getPendingValidation(uid) {
 	const code = await db.get(`confirm:byUid:${uid}`);
 	if (!code) {
@@ -22,13 +45,14 @@ async function getPendingValidation(uid) {
 	}
 
 	const confirmObj = await db.getObject(`confirm:${code}`);
-	if (!confirmObj || !confirmObj.email) {
+	const email = normalizeEmail(confirmObj && confirmObj.email);
+	if (!email) {
 		return null;
 	}
 
 	return {
 		code,
-		email: String(confirmObj.email).toLowerCase(),
+		email,
 	};
 }
 
@@ -38,12 +62,7 @@ async function getLatestHistoricEmail(uid) {
 		return null;
 	}
 
-	const separatorIndex = entry.lastIndexOf(':');
-	if (separatorIndex === -1) {
-		return null;
-	}
-
-	return entry.slice(0, separatorIndex).toLowerCase();
+	return parseEmailHistoryEntry(entry);
 }
 
 UserEmail.exists = async function (email) {
@@ -51,10 +70,17 @@ UserEmail.exists = async function (email) {
 	return !!uid;
 };
 
+/**
+ * Resolves an email for a uid using this precedence:
+ * 1) current value in user hash
+ * 2) pending confirmation object
+ * 3) confirmed email index (email:uid)
+ * 4) latest email history entry
+ */
 UserEmail.resolveByUid = async function (uid) {
-	const currentEmail = await user.getUserField(uid, 'email');
+	const currentEmail = normalizeEmail(await user.getUserField(uid, 'email'));
 	if (currentEmail) {
-		return String(currentEmail).toLowerCase();
+		return currentEmail;
 	}
 
 	const pending = await getPendingValidation(uid);
@@ -64,7 +90,10 @@ UserEmail.resolveByUid = async function (uid) {
 
 	const confirmedEmails = await db.getSortedSetRangeByScore('email:uid', 0, -1, uid, uid);
 	if (confirmedEmails.length) {
-		return String(confirmedEmails[0]).toLowerCase();
+		const confirmedEmail = confirmedEmails.map(normalizeEmail).find(Boolean);
+		if (confirmedEmail) {
+			return confirmedEmail;
+		}
 	}
 
 	return await getLatestHistoricEmail(uid);
@@ -76,7 +105,7 @@ UserEmail.available = async function (email) {
 };
 
 UserEmail.remove = async function (uid, sessionId) {
-	const email = await user.getUserField(uid, 'email');
+	const email = normalizeEmail(await user.getUserField(uid, 'email'));
 	if (!email) {
 		return;
 	}
@@ -86,8 +115,8 @@ UserEmail.remove = async function (uid, sessionId) {
 			email: '',
 			'email:confirmed': 0,
 		}),
-		db.sortedSetRemove('email:uid', email.toLowerCase()),
-		db.sortedSetRemove('email:sorted', `${email.toLowerCase()}:${uid}`),
+		db.sortedSetRemove('email:uid', email),
+		db.sortedSetRemove('email:sorted', `${email}:${uid}`),
 		user.email.expireValidation(uid),
 		sessionId ? user.auth.revokeAllSessions(uid, sessionId) : Promise.resolve(),
 		events.log({ type: 'email-change', email, newEmail: '' }),
@@ -100,8 +129,13 @@ UserEmail.isValidationPending = async (uid, email) => {
 		return false;
 	}
 
-	if (email) {
-		return String(email).toLowerCase() === pending.email;
+	if (typeof email !== 'undefined') {
+		const normalizedEmail = normalizeEmail(email);
+		if (!normalizedEmail) {
+			throw new Error('[[error:invalid-email]]');
+		}
+
+		return normalizedEmail === pending.email;
 	}
 
 	return true;
@@ -164,10 +198,10 @@ UserEmail.sendValidationEmail = async function (uid, options) {
 	if (!options.email || !options.email.length) {
 		options.email = await UserEmail.resolveByUid(uid);
 	}
+	options.email = normalizeEmail(options.email);
 	if (!options.email) {
 		return;
 	}
-	options.email = String(options.email).toLowerCase();
 
 	if (!options.force && !await UserEmail.canSendValidation(uid, options.email)) {
 		throw new Error(`[[error:confirm-email-already-sent, ${emailConfirmInterval}]]`);
@@ -190,7 +224,7 @@ UserEmail.sendValidationEmail = async function (uid, options) {
 	await db.pexpire(`confirm:byUid:${uid}`, emailConfirmExpiry * 60 * 60 * 1000);
 
 	await db.setObject(`confirm:${confirm_code}`, {
-		email: options.email.toLowerCase(),
+		email: options.email,
 		uid: uid,
 	});
 	await db.pexpire(`confirm:${confirm_code}`, emailConfirmExpiry * 60 * 60 * 1000);
@@ -214,73 +248,83 @@ UserEmail.sendValidationEmail = async function (uid, options) {
 // confirm email by code sent by confirmation email
 UserEmail.confirmByCode = async function (code, sessionId) {
 	const confirmObj = await db.getObject(`confirm:${code}`);
-	if (!confirmObj || !confirmObj.uid || !confirmObj.email) {
+	if (!confirmObj || !confirmObj.uid) {
+		throw new Error('[[error:invalid-data]]');
+	}
+	const email = normalizeEmail(confirmObj.email);
+	if (!email) {
 		throw new Error('[[error:invalid-data]]');
 	}
 
 	// If another uid has the same email, remove it
-	const oldUid = await db.sortedSetScore('email:uid', confirmObj.email.toLowerCase());
+	const oldUid = await db.sortedSetScore('email:uid', email);
 	if (oldUid) {
 		await UserEmail.remove(oldUid, sessionId);
 	}
 
 	const oldEmail = await user.getUserField(confirmObj.uid, 'email');
-	if (oldEmail && confirmObj.email !== oldEmail) {
+	if (normalizeEmail(oldEmail) && email !== normalizeEmail(oldEmail)) {
 		await UserEmail.remove(confirmObj.uid, sessionId);
 	} else {
 		await user.auth.revokeAllSessions(confirmObj.uid, sessionId);
 	}
 
-	await user.setUserField(confirmObj.uid, 'email', confirmObj.email);
+	await user.setUserField(confirmObj.uid, 'email', email);
 	await Promise.all([
 		UserEmail.confirmByUid(confirmObj.uid),
 		db.delete(`confirm:${code}`),
-		events.log({ type: 'email-change', oldEmail, newEmail: confirmObj.email }),
+		events.log({ type: 'email-change', oldEmail, newEmail: email }),
 	]);
 };
 
 // confirm uid's email via ACP
 UserEmail.confirmByUid = async function (uid) {
-	if (!(parseInt(uid, 10) > 0)) {
+	const parsedUid = parseInt(uid, 10);
+	if (!(parsedUid > 0)) {
 		throw new Error('[[error:invalid-uid]]');
 	}
-	let currentEmail = await user.getUserField(uid, 'email');
+	let currentEmail = normalizeEmail(await user.getUserField(parsedUid, 'email'));
 	if (!currentEmail) {
-		currentEmail = await UserEmail.resolveByUid(uid);
+		currentEmail = await UserEmail.resolveByUid(parsedUid);
 		if (currentEmail) {
-			await user.setUserField(uid, 'email', currentEmail);
+			// Restore user hash email from fallback source before confirmation
+			await user.setUserField(parsedUid, 'email', currentEmail);
 		}
 	}
 	if (!currentEmail) {
 		throw new Error('[[error:invalid-email]]');
 	}
-	currentEmail = String(currentEmail).toLowerCase();
 
 	// If another uid has the same email throw error
-	const oldUid = await db.sortedSetScore('email:uid', currentEmail.toLowerCase());
-	if (oldUid && oldUid !== parseInt(uid, 10)) {
+	const oldUid = await db.sortedSetScore('email:uid', currentEmail);
+	if (oldUid && parseInt(oldUid, 10) !== parsedUid) {
 		throw new Error('[[error:email-taken]]');
 	}
 
-	const confirmedEmails = await db.getSortedSetRangeByScore(`email:uid`, 0, -1, uid, uid);
+	const confirmedEmails = await db.getSortedSetRangeByScore(`email:uid`, 0, -1, parsedUid, parsedUid);
 	if (confirmedEmails.length) {
 		// remove old email of user by uid
-		await db.sortedSetsRemoveRangeByScore([`email:uid`], uid, uid);
+		await db.sortedSetsRemoveRangeByScore([`email:uid`], parsedUid, parsedUid);
+		const emailSortedKeys = confirmedEmails
+			.map(normalizeEmail)
+			.filter(Boolean)
+			.map(email => [`email:sorted`, `${email}:${parsedUid}`]);
 		await db.sortedSetRemoveBulk(
-			confirmedEmails.map(email => [`email:sorted`, `${email.toLowerCase()}:${uid}`])
+			emailSortedKeys
 		);
 	}
+	const timestamp = Date.now();
 	await Promise.all([
 		db.sortedSetAddBulk([
-			['email:uid', uid, currentEmail.toLowerCase()],
-			['email:sorted', 0, `${currentEmail.toLowerCase()}:${uid}`],
-			[`user:${uid}:emails`, Date.now(), `${currentEmail}:${Date.now()}`],
+			['email:uid', parsedUid, currentEmail],
+			['email:sorted', 0, `${currentEmail}:${parsedUid}`],
+			[`user:${parsedUid}:emails`, timestamp, `${currentEmail}:${timestamp}`],
 		]),
-		user.setUserField(uid, 'email:confirmed', 1),
-		groups.join('verified-users', uid),
-		groups.leave('unverified-users', uid),
-		user.email.expireValidation(uid),
-		user.reset.cleanByUid(uid),
+		user.setUserField(parsedUid, 'email:confirmed', 1),
+		groups.join('verified-users', parsedUid),
+		groups.leave('unverified-users', parsedUid),
+		user.email.expireValidation(parsedUid),
+		user.reset.cleanByUid(parsedUid),
 	]);
-	await plugins.hooks.fire('action:user.email.confirmed', { uid: uid, email: currentEmail });
+	await plugins.hooks.fire('action:user.email.confirmed', { uid: parsedUid, email: currentEmail });
 };

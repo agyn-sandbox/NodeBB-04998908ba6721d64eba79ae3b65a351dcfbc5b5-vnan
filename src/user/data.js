@@ -13,15 +13,17 @@ const relative_path = nconf.get('relative_path');
 
 const intFields = [
 	'uid', 'postcount', 'topiccount', 'reputation', 'profileviews',
-	'banned', 'banned:expire', 'email:confirmed', 'joindate', 'lastonline',
-	'lastqueuetime', 'lastposttime', 'followingCount', 'followerCount',
-	'blocksCount', 'passwordExpiry', 'mutedUntil',
+	'banned', 'banned:expire', 'email:confirmed', 'email:pending:sent',
+	'email:pending:expires', 'joindate', 'lastonline', 'lastqueuetime',
+	'lastposttime', 'followingCount', 'followerCount', 'blocksCount',
+	'passwordExpiry', 'mutedUntil',
 ];
 
 module.exports = function (User) {
 	const fieldWhitelist = [
 		'uid', 'username', 'userslug', 'email', 'email:confirmed', 'joindate',
-		'lastonline', 'picture', 'icon:bgColor', 'fullname', 'location', 'birthday', 'website',
+		'email:pending', 'email:pending:sent', 'email:pending:expires', 'lastonline',
+		'picture', 'icon:bgColor', 'fullname', 'location', 'birthday', 'website',
 		'aboutme', 'signature', 'uploadedpicture', 'profileviews', 'reputation',
 		'postcount', 'topiccount', 'lastposttime', 'banned', 'banned:expire',
 		'status', 'flags', 'followerCount', 'followingCount', 'cover:url',

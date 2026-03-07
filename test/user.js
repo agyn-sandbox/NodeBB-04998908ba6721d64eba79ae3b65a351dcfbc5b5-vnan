@@ -2408,6 +2408,20 @@ describe('User', () => {
 			assert.strictEqual(isVerified, true);
 		});
 
+		it('should confirm email using pending address', async () => {
+			const email = 'confirm3@me.com';
+			const uid = await User.create({
+				username: 'confirme4',
+			});
+			await User.email.setPending(uid, email);
+			await User.email.confirmByUidAndEmail(uid, email);
+
+			const userData = await User.getUserData(uid);
+			assert.strictEqual(userData.email, email);
+			assert.strictEqual(parseInt(userData['email:confirmed'], 10), 1);
+			assert.strictEqual(await User.getUserField(uid, 'email:pending'), '');
+		});
+
 		it('should remove the email from a different account if the email is already in use', async () => {
 			const email = 'confirm2@me.com';
 			const uid = await User.create({

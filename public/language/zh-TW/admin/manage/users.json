@@ -26,6 +26,12 @@
 	"pills.unvalidated": "未驗證",
 	"pills.validated": "Validated",
 	"pills.banned": "被封鎖",
+	"email-status.validated": "Validated",
+	"email-status.pending": "Pending",
+	"email-status.expired": "Expired",
+	"email-status.missing": "Missing",
+	"email-status.pending-change": "Pending change to %1",
+	"email-status.pending-expires": "Pending until %1",
 
 	"50-per-page": "每頁50",
 	"100-per-page": "每頁100",

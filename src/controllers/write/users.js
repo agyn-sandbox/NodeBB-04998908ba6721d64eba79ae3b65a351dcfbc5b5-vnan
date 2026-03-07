@@ -163,11 +163,15 @@ Users.getEmail = async (req, res) => {
 };
 
 Users.confirmEmail = async (req, res) => {
-	const ok = await api.users.confirmEmail(req, {
-		sessionId: req.session.id,
-		...req.params,
-	});
-	helpers.formatApiResponse(ok ? 200 : 404, res);
+	try {
+		const ok = await api.users.confirmEmail(req, {
+			sessionId: req.session.id,
+			...req.params,
+		});
+		helpers.formatApiResponse(ok ? 200 : 404, res);
+	} catch (err) {
+		helpers.formatApiResponse(404, res, err);
+	}
 };
 
 Users.checkExportByType = async (req, res) => {

@@ -26,6 +26,12 @@
 	"pills.unvalidated": "인증되지 않음",
 	"pills.validated": "인증됨",
 	"pills.banned": "차단됨",
+	"email-status.validated": "Validated",
+	"email-status.pending": "Pending",
+	"email-status.expired": "Expired",
+	"email-status.missing": "Missing",
+	"email-status.pending-change": "Pending change to %1",
+	"email-status.pending-expires": "Pending until %1",
 
 	"50-per-page": "페이지 당 50",
 	"100-per-page": "페이지 당 100",

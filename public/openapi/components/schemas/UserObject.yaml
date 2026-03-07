@@ -21,6 +21,41 @@ UserObject:
       type: number
       description: Whether the user has confirmed their email address or not
       example: 1
+    'email:pending':
+      type: string
+      description: Pending email address awaiting confirmation
+      example: dragonfruit.new@example.org
+      nullable: true
+    'email:pending:sent':
+      type: number
+      description: A UNIX timestamp representing when the pending email was sent
+      example: 1585337827953
+    'email:pending:expires':
+      type: number
+      description: A UNIX timestamp representing the pending email expiry (0 = never)
+      example: 0
+    emailStatus:
+      type: string
+      description: Email validation status shown in ACP
+      enum:
+        - validated
+        - pending
+        - expired
+        - missing
+      example: validated
+    emailDisplay:
+      type: string
+      description: Email address shown in ACP user listing
+      example: dragonfruit@example.org
+    emailPending:
+      type: string
+      description: Pending email address awaiting confirmation
+      example: dragonfruit.new@example.org
+      nullable: true
+    emailPendingExpires:
+      type: number
+      description: UNIX timestamp for pending email expiration (0 = never)
+      example: 0
     joindate:
       type: number
       description: A UNIX timestamp representing the moment the user's account was created
@@ -225,6 +260,19 @@ UserObjectFull:
       type: number
       description: Whether the user has confirmed their email address or not
       example: 1
+    'email:pending':
+      type: string
+      description: Pending email address awaiting confirmation
+      example: dragonfruit.new@example.org
+      nullable: true
+    'email:pending:sent':
+      type: number
+      description: A UNIX timestamp representing when the pending email was sent
+      example: 1585337827953
+    'email:pending:expires':
+      type: number
+      description: A UNIX timestamp representing the pending email expiry (0 = never)
+      example: 0
     joindate:
       type: number
       description: A UNIX timestamp representing the moment the user's account was created
@@ -675,6 +723,28 @@ UserObjectACP:
       type: number
       description: Whether the user has confirmed their email address or not
       example: 1
+    emailStatus:
+      type: string
+      description: Email validation status shown in ACP
+      enum:
+        - validated
+        - pending
+        - expired
+        - missing
+      example: validated
+    emailDisplay:
+      type: string
+      description: Email address shown in ACP user listing
+      example: dragonfruit@example.org
+    emailPending:
+      type: string
+      description: Pending email address awaiting confirmation
+      example: dragonfruit.new@example.org
+      nullable: true
+    emailPendingExpires:
+      type: number
+      description: UNIX timestamp for pending email expiration (0 = never)
+      example: 0
     'icon:text':
       type: string
       description: A single-letter representation of a username. This is used in the auto-generated icon given to users without an avatar

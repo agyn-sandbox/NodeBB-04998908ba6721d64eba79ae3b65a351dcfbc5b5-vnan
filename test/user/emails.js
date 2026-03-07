@@ -74,6 +74,61 @@ describe('email confirmation (library methods)', () => {
 		});
 	});
 
+	describe('pending fields', () => {
+		it('should store pending email metadata', async () => {
+			const email = 'test@example.org';
+			await user.email.sendValidationEmail(uid, {
+				email,
+			});
+
+			const pending = await user.email.getPending(uid);
+			assert.strictEqual(pending.email, email);
+			assert(pending.sent > 0);
+			if (meta.config.emailConfirmExpiry) {
+				assert(pending.expiresAt > 0);
+			} else {
+				assert.strictEqual(pending.expiresAt, 0);
+			}
+		});
+	});
+
+	describe('getValidationStatus', () => {
+		it('should return validated status for confirmed users', async () => {
+			const email = 'confirmed@example.org';
+			await user.setUserField(uid, 'email', email);
+			await user.email.confirmByUid(uid);
+
+			const status = await user.email.getValidationStatus(uid);
+			assert.strictEqual(status.status, 'validated');
+			assert.strictEqual(status.displayEmail, email);
+		});
+
+		it('should return pending status for pending email', async () => {
+			const email = 'pending@example.org';
+			await user.email.sendValidationEmail(uid, {
+				email,
+			});
+
+			const status = await user.email.getValidationStatus(uid);
+			assert.strictEqual(status.status, 'pending');
+			assert.strictEqual(status.displayEmail, email);
+			assert.strictEqual(status.pendingEmail, email);
+		});
+
+		it('should return expired status for expired pending email', async () => {
+			const email = 'expired@example.org';
+			await user.email.sendValidationEmail(uid, {
+				email,
+			});
+			await user.setUserField(uid, 'email:pending:expires', Date.now() - 1000);
+
+			const status = await user.email.getValidationStatus(uid);
+			assert.strictEqual(status.status, 'expired');
+			assert.strictEqual(status.displayEmail, email);
+			assert.strictEqual(status.pendingEmail, email);
+		});
+	});
+
 	describe('getValidationExpiry', () => {
 		it('should return null if there is no validation available', async () => {
 			const expiry = await user.email.getValidationExpiry(uid);
@@ -89,8 +144,12 @@ describe('email confirmation (library methods)', () => {
 			const expiry = await user.email.getValidationExpiry(uid);
 
 			assert(isFinite(expiry));
-			assert(expiry > 0);
-			assert(expiry <= meta.config.emailConfirmExpiry * 24 * 60 * 60 * 1000);
+			if (meta.config.emailConfirmExpiry) {
+				assert(expiry > 0);
+				assert(expiry <= meta.config.emailConfirmExpiry * 60 * 60 * 1000);
+			} else {
+				assert.strictEqual(expiry, 0);
+			}
 		});
 	});
 
@@ -104,6 +163,7 @@ describe('email confirmation (library methods)', () => {
 
 			assert.strictEqual(await user.email.isValidationPending(uid), false);
 			assert.strictEqual(await user.email.isValidationPending(uid, email), false);
+			assert.strictEqual(await user.email.getPending(uid), null);
 			assert.strictEqual(await user.email.canSendValidation(uid, email), true);
 		});
 	});
@@ -130,7 +190,7 @@ describe('email confirmation (library methods)', () => {
 			await user.email.sendValidationEmail(uid, {
 				email,
 			});
-			await db.pexpire(`confirm:byUid:${uid}`, 1000);
+			await user.setUserField(uid, 'email:pending:sent', Date.now() - ((meta.config.emailConfirmInterval * 60 * 1000) + 1000));
 			const ok = await user.email.canSendValidation(uid, email);
 
 			assert(ok);
@@ -200,6 +260,8 @@ describe('email confirmation (v3 api)', () => {
 		});
 
 		assert.strictEqual(res.statusCode, 404);
+		assert.strictEqual(body.status.code, 'not-found');
+		assert.strictEqual(body.status.message, 'This confirmation request has expired. Please request a new validation email.');
 		await groups.leave('administrators', userObj.uid);
 	});
 

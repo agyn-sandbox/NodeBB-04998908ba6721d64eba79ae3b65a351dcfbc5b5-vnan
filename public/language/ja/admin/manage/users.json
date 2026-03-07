@@ -26,6 +26,12 @@
 	"pills.unvalidated": "検証されていない",
 	"pills.validated": "Validated",
 	"pills.banned": "BANされた",
+	"email-status.validated": "Validated",
+	"email-status.pending": "Pending",
+	"email-status.expired": "Expired",
+	"email-status.missing": "Missing",
+	"email-status.pending-change": "Pending change to %1",
+	"email-status.pending-expires": "Pending until %1",
 
 	"50-per-page": "1ページあたり50 件",
 	"100-per-page": "1ページあたり100 件",

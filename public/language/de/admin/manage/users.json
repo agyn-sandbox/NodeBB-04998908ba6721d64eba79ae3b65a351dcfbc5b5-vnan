@@ -26,6 +26,12 @@
 	"pills.unvalidated": "Nicht bestätigt",
 	"pills.validated": "Bestätigt",
 	"pills.banned": "Gebannt",
+	"email-status.validated": "Validated",
+	"email-status.pending": "Pending",
+	"email-status.expired": "Expired",
+	"email-status.missing": "Missing",
+	"email-status.pending-change": "Pending change to %1",
+	"email-status.pending-expires": "Pending until %1",
 
 	"50-per-page": "50 pro Seite",
 	"100-per-page": "100 pro Seite",

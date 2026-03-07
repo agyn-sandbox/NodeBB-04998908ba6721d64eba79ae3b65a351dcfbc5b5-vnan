@@ -108,16 +108,35 @@
 								<i class="administrator fa fa-shield text-success{{{ if !users.administrator }}} hidden{{{ end }}}"></i>
 								<a href="{config.relative_path}/user/{users.userslug}"> {users.username}</a>
 							</td>
-							<td>
-								{{{ if ../email }}}
-								<i class="validated fa fa-check text-success{{{ if !users.email:confirmed }}} hidden{{{ end }}}" title="validated"></i>
-								<i class="notvalidated fa fa-check text-muted{{{ if users.email:confirmed }}} hidden{{{ end }}}" title="not validated"></i>
-								{../email}
-								{{{ else }}}
-								<i class="notvalidated fa fa-check text-muted" title="not validated"></i>
-								<em class="text-muted">[[admin/manage/users:users.no-email]]</em>
+						<td>
+							<div class="d-flex flex-column gap-1">
+								<div class="d-flex align-items-center gap-2 flex-wrap">
+									<span component="email/status" class="badge email-status
+										{{{ if (users.emailStatus == "validated") }}}text-bg-success{{{ end }}}
+										{{{ if (users.emailStatus == "pending") }}}text-bg-warning{{{ end }}}
+										{{{ if (users.emailStatus == "expired") }}}text-bg-danger{{{ end }}}
+										{{{ if (users.emailStatus == "missing") }}}text-bg-secondary{{{ end }}}"
+										data-email-status="{users.emailStatus}"
+										data-email-pending="{users.emailPending}"
+										data-email-pending-expires="{users.emailPendingExpires}">
+										{{{ if (users.emailStatus == "validated") }}}[[admin/manage/users:email-status.validated]]{{{ end }}}
+										{{{ if (users.emailStatus == "pending") }}}[[admin/manage/users:email-status.pending]]{{{ end }}}
+										{{{ if (users.emailStatus == "expired") }}}[[admin/manage/users:email-status.expired]]{{{ end }}}
+										{{{ if (users.emailStatus == "missing") }}}[[admin/manage/users:email-status.missing]]{{{ end }}}
+									</span>
+									{{{ if users.emailDisplay }}}
+									<span class="email-display">{users.emailDisplay}</span>
+									{{{ else }}}
+									<em class="text-muted">[[admin/manage/users:users.no-email]]</em>
+									{{{ end }}}
+								</div>
+								{{{ if (users.emailStatus == "validated") }}}
+								{{{ if users.emailPending }}}
+								<small class="text-muted email-pending-change">[[admin/manage/users:email-status.pending-change, {users.emailPending}]]</small>
 								{{{ end }}}
-							</td>
+								{{{ end }}}
+							</div>
+						</td>
 							<td>{users.ip}</td>
 							<td class="text-end">{users.postcount}</td>
 							<td class="text-end">{users.reputation}</td>

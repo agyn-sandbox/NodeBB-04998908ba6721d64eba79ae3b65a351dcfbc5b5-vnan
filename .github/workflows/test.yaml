@@ -6,11 +6,13 @@ on:
       - master
       - develop
       - bootstrap5
+      - main
   pull_request:
     branches:
       - master
       - develop
       - bootstrap5
+      - main
 
 defaults:
   run:

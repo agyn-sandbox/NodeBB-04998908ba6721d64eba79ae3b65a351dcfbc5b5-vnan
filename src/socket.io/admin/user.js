@@ -65,7 +65,15 @@ User.validateEmail = async function (socket, uids) {
 	}
 
 	for (const uid of uids) {
-		await user.email.confirmByUid(uid);
+		const pending = await user.email.getPending(uid);
+		if (pending && pending.email) {
+			if (pending.expiresAt > 0 && pending.expiresAt <= Date.now()) {
+				throw new Error('[[error:confirm-email-expired]]');
+			}
+			await user.email.confirmByUidAndEmail(uid, pending.email);
+		} else {
+			await user.email.confirmByUid(uid);
+		}
 	}
 };
 
@@ -77,6 +85,15 @@ User.sendValidationEmail = async function (socket, uids) {
 	const failed = [];
 	let errorLogged = false;
 	await async.eachLimit(uids, 50, async (uid) => {
+		const pending = await user.email.getPending(uid);
+		if (!pending || !pending.email) {
+			const currentEmail = await user.getUserField(uid, 'email');
+			if (!currentEmail) {
+				failed.push(uid);
+				return;
+			}
+		}
+
 		await user.email.sendValidationEmail(uid, { force: true }).catch((err) => {
 			if (!errorLogged) {
 				winston.error(`[user.create] Validation email failed to send\n[emailer.send] ${err.stack}`);

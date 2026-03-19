@@ -452,26 +452,45 @@ usersAPI.getEmail = async (caller, { uid, email }) => {
 };
 
 usersAPI.confirmEmail = async (caller, { uid, email, sessionId }) => {
-	const [pending, current, canManage] = await Promise.all([
-		user.email.isValidationPending(uid, email),
-		user.getUserField(uid, 'email'),
-		privileges.admin.can('admin:users', caller.uid),
-	]);
-
+	const canManage = await privileges.admin.can('admin:users', caller.uid);
 	if (!canManage) {
 		throw new Error('[[error:no-privileges]]');
 	}
 
-	if (pending) { // has active confirmation request
-		const code = await db.get(`confirm:byUid:${uid}`);
-		await user.email.confirmByCode(code, sessionId);
+	if (!email) {
+		throw new Error('[[error:invalid-email]]');
+	}
+
+	const normalizedEmail = String(email).toLowerCase();
+	const [pending, userData, code] = await Promise.all([
+		user.email.getPending(uid),
+		user.getUserFields(uid, ['email', 'email:confirmed']),
+		db.get(`confirm:byUid:${uid}`),
+	]);
+
+	if (code) {
+		const confirmObj = await db.getObject(`confirm:${code}`);
+		if (confirmObj && confirmObj.email === normalizedEmail) {
+			await user.email.confirmByCode(code, sessionId);
+			return true;
+		}
+	}
+
+	if (pending && pending.email === normalizedEmail) {
+		if (pending.expiresAt > 0 && pending.expiresAt <= Date.now()) {
+			throw new Error('[[error:confirm-email-expired]]');
+		}
+		await user.email.confirmByUidAndEmail(uid, pending.email, sessionId);
 		return true;
-	} else if (current && current === email) { // i.e. old account w/ unconf. email in user hash
+	}
+
+	const currentEmail = userData && userData.email ? userData.email.toLowerCase() : '';
+	if (currentEmail && currentEmail === normalizedEmail) {
 		await user.email.confirmByUid(uid);
 		return true;
 	}
 
-	return false;
+	throw new Error('[[error:confirm-email-expired]]');
 };
 
 async function isPrivilegedOrSelfAndPasswordMatch(caller, data) {

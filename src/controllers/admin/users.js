@@ -16,6 +16,7 @@ const usersController = module.exports;
 const userFields = [
 	'uid', 'username', 'userslug', 'email', 'postcount', 'joindate', 'banned',
 	'reputation', 'picture', 'flags', 'lastonline', 'email:confirmed',
+	'email:pending', 'email:pending:sent', 'email:pending:expires',
 ];
 
 usersController.index = async function (req, res) {
@@ -170,6 +171,12 @@ async function loadUserInfo(callerUid, uids) {
 		db.sortedSetScores('users:online', uids),
 		getIPs(),
 	]);
+	const emailStatuses = await Promise.all(userData.map((userData) => {
+		if (!userData) {
+			return null;
+		}
+		return user.email.getValidationStatus(userData.uid, userData);
+	}));
 	userData.forEach((user, index) => {
 		if (user) {
 			user.administrator = isAdmin[index];
@@ -179,6 +186,15 @@ async function loadUserInfo(callerUid, uids) {
 			user.lastonlineISO = utils.toISOString(timestamp);
 			user.ips = ips[index];
 			user.ip = ips[index] && ips[index][0] ? ips[index][0] : null;
+			if (emailStatuses[index]) {
+				user.emailStatus = emailStatuses[index].status;
+				user.emailDisplay = emailStatuses[index].displayEmail;
+				user.emailPending = emailStatuses[index].pendingEmail;
+				user.emailPendingExpires = emailStatuses[index].expiresAt;
+			}
+			delete user['email:pending'];
+			delete user['email:pending:sent'];
+			delete user['email:pending:expires'];
 		}
 	});
 	return userData;

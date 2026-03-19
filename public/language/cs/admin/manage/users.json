@@ -26,6 +26,12 @@
 	"pills.unvalidated": "Neověřeno",
 	"pills.validated": "Validated",
 	"pills.banned": "Zakázán",
+	"email-status.validated": "Validated",
+	"email-status.pending": "Pending",
+	"email-status.expired": "Expired",
+	"email-status.missing": "Missing",
+	"email-status.pending-change": "Pending change to %1",
+	"email-status.pending-expires": "Pending until %1",
 
 	"50-per-page": "50 na stránku",
 	"100-per-page": "100 na stránku",

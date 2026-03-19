@@ -26,6 +26,12 @@
 	"pills.unvalidated": "Onaylanmamış",
 	"pills.validated": "Onaylandı",
 	"pills.banned": "Yasaklandı",
+	"email-status.validated": "Validated",
+	"email-status.pending": "Pending",
+	"email-status.expired": "Expired",
+	"email-status.missing": "Missing",
+	"email-status.pending-change": "Pending change to %1",
+	"email-status.pending-expires": "Pending until %1",
 
 	"50-per-page": "Sayfa başına 50",
 	"100-per-page": "Sayfa başına 100",

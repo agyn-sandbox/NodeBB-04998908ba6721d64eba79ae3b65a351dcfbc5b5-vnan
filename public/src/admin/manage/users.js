@@ -4,6 +4,34 @@ define('admin/manage/users', [
 	'translator', 'benchpress', 'autocomplete', 'api', 'slugify', 'bootbox', 'alerts', 'accounts/invite',
 ], function (translator, Benchpress, autocomplete, api, slugify, bootbox, alerts, AccountInvite) {
 	const Users = {};
+	const emailStatusClasses = {
+		validated: 'text-bg-success',
+		pending: 'text-bg-warning',
+		expired: 'text-bg-danger',
+		missing: 'text-bg-secondary',
+	};
+	const emailStatusClassList = Object.values(emailStatusClasses).join(' ');
+
+	function updateEmailStatusTooltip($badge) {
+		const expiresAt = parseInt($badge.attr('data-email-pending-expires'), 10) || 0;
+		if (!expiresAt) {
+			$badge.removeAttr('title');
+			return;
+		}
+		const formatted = new Date(expiresAt).toLocaleString();
+		translator.translate(
+			translator.compile('admin/manage/users:email-status.pending-expires', formatted),
+			(translated) => {
+				$badge.attr('title', translated);
+			}
+		);
+	}
+
+	function refreshEmailStatusTooltips(context) {
+		$(context).find('[component="email/status"]').each(function () {
+			updateEmailStatusTooltip($(this));
+		});
+	}
 
 	Users.init = function () {
 		$('#results-per-page').val(ajaxify.data.resultsPerPage).on('change', function () {
@@ -59,6 +87,60 @@ define('admin/manage/users', [
 			});
 		}
 
+		function setEmailStatus($badge, status, pendingEmail, pendingExpires) {
+			if (!$badge.length) {
+				return;
+			}
+			const className = emailStatusClasses[status] || emailStatusClasses.missing;
+			$badge.removeClass(emailStatusClassList).addClass(className);
+			$badge.attr('data-email-status', status);
+			if (pendingEmail !== undefined) {
+				$badge.attr('data-email-pending', pendingEmail || '');
+			}
+			if (pendingExpires !== undefined) {
+				$badge.attr('data-email-pending-expires', pendingExpires || 0);
+			}
+			$badge.translateHtml(`[[admin/manage/users:email-status.${status}]]`);
+			updateEmailStatusTooltip($badge);
+		}
+
+		function updateEmailStatuses(status) {
+			$('.users-table [component="user/select/single"]:checked').each(function () {
+				const rowEl = $(this).closest('.user-row');
+				const badge = rowEl.find('[component="email/status"]');
+				if (!badge.length) {
+					return;
+				}
+				const currentStatus = badge.attr('data-email-status');
+				const displayEl = rowEl.find('.email-display');
+				let pendingEmail = badge.attr('data-email-pending');
+				if (status === 'validated') {
+					if (pendingEmail) {
+						displayEl.text(pendingEmail);
+						badge.attr('data-email-pending', '');
+						badge.attr('data-email-pending-expires', 0);
+					}
+					rowEl.find('.email-pending-change').remove();
+					setEmailStatus(badge, 'validated', '', 0);
+					return;
+				}
+
+				if (status === 'pending') {
+					if (currentStatus === 'validated') {
+						return;
+					}
+					if (!pendingEmail) {
+						const displayValue = displayEl.text().trim();
+						if (!displayValue) {
+							return;
+						}
+						pendingEmail = displayValue;
+					}
+					setEmailStatus(badge, 'pending', pendingEmail, badge.attr('data-email-pending-expires'));
+				}
+			});
+		}
+
 		function unselectAll() {
 			$('.users-table [component="user/select/single"]').prop('checked', false);
 			$('.users-table [component="user/select/all"]').prop('checked', false);
@@ -93,6 +175,8 @@ define('admin/manage/users', [
 			}
 			unselectAll();
 		}
+
+		refreshEmailStatusTooltips(document);
 
 		$('[component="user/select/all"]').on('click', function () {
 			$('.users-table [component="user/select/single"]').prop('checked', $(this).is(':checked'));
@@ -241,8 +325,7 @@ define('admin/manage/users', [
 						return alerts.error(err);
 					}
 					alerts.success('[[admin/manage/users:alerts.validate-email-success]]');
-					update('.notvalidated', false);
-					update('.validated', true);
+					updateEmailStatuses('validated');
 					unselectAll();
 				});
 			});
@@ -258,6 +341,7 @@ define('admin/manage/users', [
 					return alerts.error(err);
 				}
 				alerts.success('[[notifications:email-confirm-sent]]');
+				updateEmailStatuses('pending');
 			});
 		});
 
@@ -455,6 +539,7 @@ define('admin/manage/users', [
 			$('.users-table tbody tr').remove();
 			$('.users-table tbody').append(html);
 			html.find('.timeago').timeago();
+			refreshEmailStatusTooltips(html);
 			$('.fa-spinner').addClass('hidden');
 			if (!$('#user-search').val()) {
 				$('#user-found-notify').addClass('hidden');

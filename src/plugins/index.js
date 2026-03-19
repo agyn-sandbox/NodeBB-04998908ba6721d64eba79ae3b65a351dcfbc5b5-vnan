@@ -153,13 +153,19 @@ Plugins.reloadRoutes = async function (params) {
 
 Plugins.get = async function (id) {
 	const url = `${nconf.get('registry') || 'https://packages.nodebb.org'}/api/v1/plugins/${id}`;
-	const body = await request(url, {
-		json: true,
-	});
+	try {
+		const body = await request(url, {
+			json: true,
+			timeout: 5000,
+		});
 
-	let normalised = await Plugins.normalise([body ? body.payload : {}]);
-	normalised = normalised.filter(plugin => plugin.id === id);
-	return normalised.length ? normalised[0] : undefined;
+		let normalised = await Plugins.normalise([body ? body.payload : {}]);
+		normalised = normalised.filter(plugin => plugin.id === id);
+		return normalised.length ? normalised[0] : undefined;
+	} catch (err) {
+		winston.error(`Error loading ${url}`, err);
+		return undefined;
+	}
 };
 
 Plugins.list = async function (matching) {
@@ -171,6 +177,7 @@ Plugins.list = async function (matching) {
 	try {
 		const body = await request(url, {
 			json: true,
+			timeout: 5000,
 		});
 		return await Plugins.normalise(body);
 	} catch (err) {
@@ -181,9 +188,15 @@ Plugins.list = async function (matching) {
 
 Plugins.listTrending = async () => {
 	const url = `${nconf.get('registry') || 'https://packages.nodebb.org'}/api/v1/analytics/top/week`;
-	return await request(url, {
-		json: true,
-	});
+	try {
+		return await request(url, {
+			json: true,
+			timeout: 5000,
+		});
+	} catch (err) {
+		winston.error(`Error loading ${url}`, err);
+		return [];
+	}
 };
 
 Plugins.normalise = async function (apiReturn) {

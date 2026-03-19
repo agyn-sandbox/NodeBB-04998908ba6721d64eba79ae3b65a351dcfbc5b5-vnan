@@ -260,6 +260,10 @@ describe('Admin Controllers', () => {
 			assert.strictEqual(res.statusCode, 200);
 			assert(body);
 			assert(body.users.length > 0);
+			assert(body.users[0].hasOwnProperty('emailStatus'));
+			assert(body.users[0].hasOwnProperty('emailDisplay'));
+			assert(body.users[0].hasOwnProperty('emailPending'));
+			assert(body.users[0].hasOwnProperty('emailPendingExpires'));
 			done();
 		});
 	});
